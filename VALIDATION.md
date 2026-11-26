@@ -22,3 +22,11 @@ Validation before the first OJ submission:
 
 The detailed PDF specifies that only LET, PRINT, and INPUT execute directly;
 the implementation follows that specification and the reference executable.
+
+## Online judge result
+
+- Submission ID: `879381` (attempt 1 of 7).
+- Tested commit: `a165a7cbebb4322ced98f8cb218c4b7c3a6dcdc3`.
+- Final status: Accepted.
+- Score: 100/100; all 100 test points accepted.
+- No repository changes or pushes were made while evaluation was active.
