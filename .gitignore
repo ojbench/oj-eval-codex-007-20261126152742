@@ -1,0 +1,9 @@
+CMakeFiles/
+CMakeCache.txt
+build/
+code
+Makefile
+cmake_install.cmake
+.env
+.acmoj_token
+__pycache__/

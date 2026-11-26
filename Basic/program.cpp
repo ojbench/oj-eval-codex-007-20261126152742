@@ -1,64 +1,41 @@
-/*
- * File: program.cpp
- * -----------------
- * This file is a stub implementation of the program.h interface
- * in which none of the methods do anything beyond returning a
- * value of the correct type.  Your job is to fill in the bodies
- * of each of these methods with an implementation that satisfies
- * the performance guarantees specified in the assignment.
- */
-
 #include "program.hpp"
+#include "Utils/error.hpp"
 
-
-
-Program::Program() = default;
-
-Program::~Program() = default;
-
-void Program::clear() {
-    // Replace this stub with your own code
-    //todo
+void Program::clear() { lines.clear(); nextLine = -1; }
+void Program::addSourceLine(int number, const std::string &source) {
+    lines[number] = Line{source, nullptr};
 }
-
-void Program::addSourceLine(int lineNumber, const std::string &line) {
-    // Replace this stub with your own code
-    //todo
+void Program::removeSourceLine(int number) { lines.erase(number); }
+std::string Program::getSourceLine(int number) {
+    auto it = lines.find(number);
+    return it == lines.end() ? "" : it->second.source;
 }
-
-void Program::removeSourceLine(int lineNumber) {
-    // Replace this stub with your own code
-    //todo
+void Program::setParsedStatement(int number, Statement *statement) {
+    std::unique_ptr<Statement> owned(statement);
+    auto it = lines.find(number);
+    if (it == lines.end()) error("LINE NUMBER ERROR");
+    it->second.statement = std::move(owned);
 }
-
-std::string Program::getSourceLine(int lineNumber) {
-    // Replace this stub with your own code
-    //todo
+Statement *Program::getParsedStatement(int number) {
+    auto it = lines.find(number);
+    return it == lines.end() ? nullptr : it->second.statement.get();
 }
-
-void Program::setParsedStatement(int lineNumber, Statement *stmt) {
-    // Replace this stub with your own code
-    //todo
-}
-
-//void Program::removeSourceLine(int lineNumber) {
-
-Statement *Program::getParsedStatement(int lineNumber) {
-   // Replace this stub with your own code
-   //todo
-}
-
 int Program::getFirstLineNumber() {
-    // Replace this stub with your own code
-    //todo
+    return lines.empty() ? -1 : lines.begin()->first;
 }
-
-int Program::getNextLineNumber(int lineNumber) {
-    // Replace this stub with your own code
-    //todo
+int Program::getNextLineNumber(int number) {
+    auto it = lines.upper_bound(number);
+    return it == lines.end() ? -1 : it->first;
 }
-
-//more func to add
-//todo
-
-
+void Program::jump(int number) {
+    if (!lines.count(number)) error("LINE NUMBER ERROR");
+    nextLine = number;
+}
+void Program::run(EvalState &state) {
+    nextLine = getFirstLineNumber();
+    while (nextLine != -1) {
+        int current = nextLine;
+        nextLine = getNextLineNumber(current);
+        getParsedStatement(current)->execute(state, *this);
+    }
+}

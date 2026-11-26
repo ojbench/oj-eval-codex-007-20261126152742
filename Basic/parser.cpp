@@ -1,82 +1,55 @@
-/*
- * File: parser.cpp
- * ----------------
- * Implements the parser.h interface.
- */
-
 #include "parser.hpp"
-
-
-/*
- * Implementation notes: parseExp
- * ------------------------------
- * This code just reads an expression and then checks for extra tokens.
- */
+#include "statement.hpp"
+#include <memory>
+#include <charconv>
 
 Expression *parseExp(TokenScanner &scanner) {
-    Expression *exp = readE(scanner);
-    if (scanner.hasMoreTokens()) {
-        error("parseExp: Found extra token: " + scanner.nextToken());
-    }
-    return exp;
+    std::unique_ptr<Expression> expression(readE(scanner));
+    if (scanner.hasMoreTokens()) error("SYNTAX ERROR");
+    return expression.release();
 }
-
-/*
- * Implementation notes: readE
- * Usage: exp = readE(scanner, prec);
- * ----------------------------------
- * This version of readE uses precedence to resolve the ambiguity in
- * the grammar.  At each recursive level, the parser reads operators and
- * subexpressions until it finds an operator whose precedence is greater
- * than the prevailing one.  When a higher-precedence operator is found,
- * readE calls itself recursively to read in that subexpression as a unit.
- */
 
 Expression *readE(TokenScanner &scanner, int prec) {
-    Expression *exp = readT(scanner);
-    std::string token;
-    while (true) {
-        token = scanner.nextToken();
-        int newPrec = precedence(token);
-        if (newPrec <= prec) break;
-        Expression *rhs = readE(scanner, newPrec);
-        exp = new CompoundExp(token, exp, rhs);
+    std::unique_ptr<Expression> expression;
+    std::string first = scanner.nextToken();
+    // A leading sign belongs to this additive expression.
+    if ((first == "-" || first == "+") && prec == 0) {
+        expression.reset(new ConstantExp(0));
+        scanner.saveToken(first);
+    } else {
+        scanner.saveToken(first);
+        expression.reset(readT(scanner));
     }
-    scanner.saveToken(token);
-    return exp;
+    while (true) {
+        std::string op = scanner.nextToken();
+        int priority = precedence(op);
+        if (priority <= prec) { scanner.saveToken(op); break; }
+        std::unique_ptr<Expression> right(readE(scanner, priority));
+        expression.reset(new CompoundExp(op, expression.release(), right.release()));
+    }
+    return expression.release();
 }
-
-/*
- * Implementation notes: readT
- * ---------------------------
- * This function scans a term, which is either an integer, an identifier,
- * or a parenthesized subexpression.
- */
 
 Expression *readT(TokenScanner &scanner) {
     std::string token = scanner.nextToken();
-    TokenType type = scanner.getTokenType(token);
-    if (type == WORD) return new IdentifierExp(token);
-    if (type == NUMBER) return new ConstantExp(stringToInteger(token));
-    if (token == "-") return new CompoundExp(token, new ConstantExp(0), readE(scanner));
-    if (token != "(") error("Illegal term in expression");
-    Expression *exp = readE(scanner);
-    if (scanner.nextToken() != ")") {
-        error("Unbalanced parentheses in expression");
+    if (token == "(") {
+        std::unique_ptr<Expression> expression(readE(scanner));
+        if (scanner.nextToken() != ")") error("SYNTAX ERROR");
+        return expression.release();
     }
-    return exp;
+    if (!token.empty() && std::isdigit(static_cast<unsigned char>(token[0]))) {
+        int value = 0;
+        auto result = std::from_chars(token.data(), token.data() + token.size(), value);
+        if (result.ec != std::errc() || result.ptr != token.data() + token.size()) error("SYNTAX ERROR");
+        return new ConstantExp(value);
+    }
+    if (isVariableName(token)) return new IdentifierExp(token);
+    error("SYNTAX ERROR");
+    return nullptr;
 }
 
-/*
- * Implementation notes: precedence
- * --------------------------------
- * This function checks the token against each of the defined operators
- * and returns the appropriate precedence value.
- */
-
 int precedence(std::string token) {
-    if (token == "=") return 1;
-    if (token == "+" || token == "-") return 2;
-    if (token == "*" || token == "/") return 3;
+    if (token == "+" || token == "-") return 1;
+    if (token == "*" || token == "/" || token == "%") return 2;
     return 0;
 }

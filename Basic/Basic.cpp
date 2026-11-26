@@ -1,62 +1,41 @@
-/*
- * File: Basic.cpp
- * ---------------
- * This file is the starter project for the BASIC interpreter.
- */
-
 #include <cctype>
 #include <iostream>
 #include <string>
-#include "exp.hpp"
-#include "parser.hpp"
 #include "program.hpp"
 #include "Utils/error.hpp"
-#include "Utils/tokenScanner.hpp"
-#include "Utils/strlib.hpp"
-
-
-/* Function prototypes */
-
-void processLine(std::string line, Program &program, EvalState &state);
-
-/* Main program */
 
 int main() {
     EvalState state;
     Program program;
-    //cout << "Stub implementation of BASIC" << endl;
-    while (true) {
+    std::string line;
+    while (std::getline(std::cin, line)) {
         try {
-            std::string input;
-            getline(std::cin, input);
-            if (input.empty())
-                continue;
-            processLine(input, program, state);
-        } catch (ErrorException &ex) {
-            std::cout << ex.getMessage() << std::endl;
+            TokenScanner scanner(line);
+            scanner.ignoreWhitespace();
+            std::string command = scanner.nextToken();
+            if (command.empty()) continue;
+            if (std::isdigit(static_cast<unsigned char>(command[0]))) {
+                int number = parseLineNumber(command);
+                if (!scanner.hasMoreTokens()) { program.removeSourceLine(number); continue; }
+                command = scanner.nextToken();
+                auto statement = Statement::parse(command, scanner);
+                program.addSourceLine(number, line);
+                program.setParsedStatement(number, statement.release());
+            } else if (command == "LET" || command == "PRINT" || command == "INPUT") {
+                Statement::parse(command, scanner)->execute(state, program);
+            } else {
+                if (scanner.hasMoreTokens()) error("SYNTAX ERROR");
+                if (command == "QUIT") break;
+                if (command == "RUN") program.run(state);
+                else if (command == "CLEAR") { program.clear(); state.Clear(); }
+                else if (command == "LIST") {
+                    for (int n = program.getFirstLineNumber(); n != -1; n = program.getNextLineNumber(n))
+                        std::cout << program.getSourceLine(n) << '\n';
+                } else if (command == "HELP") std::cout << "Commands: RUN LIST CLEAR QUIT; statements: LET PRINT INPUT REM END GOTO IF\n";
+                else error("SYNTAX ERROR");
+            }
+        } catch (const ErrorException &ex) {
+            std::cout << ex.getMessage() << '\n';
         }
     }
-    return 0;
 }
-
-/*
- * Function: processLine
- * Usage: processLine(line, program, state);
- * -----------------------------------------
- * Processes a single line entered by the user.  In this version of
- * implementation, the program reads a line, parses it as an expression,
- * and then prints the result.  In your implementation, you will
- * need to replace this method with one that can respond correctly
- * when the user enters a program line (which begins with a number)
- * or one of the BASIC commands, such as LIST or RUN.
- */
-
-void processLine(std::string line, Program &program, EvalState &state) {
-    TokenScanner scanner;
-    scanner.ignoreWhitespace();
-    scanner.scanNumbers();
-    scanner.setInput(line);
-
-    //todo
-}
-

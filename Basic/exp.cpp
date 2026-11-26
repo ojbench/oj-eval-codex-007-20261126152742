@@ -117,9 +117,9 @@ int CompoundExp::eval(EvalState &state) {
     if (op == "+") return left + right;
     if (op == "-") return left - right;
     if (op == "*") return left * right;
-    if (op == "/") {
+    if (op == "/" || op == "%") {
         if (right == 0) error("DIVIDE BY ZERO");
-        return left / right;
+        return op == "/" ? left / right : left % right;
     }
     return 0;
 }
